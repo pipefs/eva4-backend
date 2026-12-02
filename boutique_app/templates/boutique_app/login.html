@@ -15,6 +15,7 @@ Boutique{% endblock %} {% block content %}
           id="username"
           name="username"
           type="text"
+          maxlength="150"
           autocomplete="username"
           required
         />
@@ -79,14 +80,28 @@ Boutique{% endblock %} {% block content %}
           }),
         });
 
+        if (response.status === 403) {
+          throw new Error("Django rechazó el código de seguridad. Recarga la página.");
+        }
+
         const data = await response.json();
 
         if (!response.ok || !data.access) {
           throw new Error(data.error || "No se pudo iniciar sesión.");
         }
 
-        sessionStorage.setItem("access", data.access);
-        window.location.href = '{% url "gestion" %}';
+        const gestion = '{% url "gestion" %}';
+        const next = new URLSearchParams(window.location.search).get("next");
+        let destino = gestion;
+        if (next && next.startsWith("/") && URL.canParse(next, window.location.origin)) {
+          const url = new URL(next, window.location.origin);
+          const permitida =
+            url.pathname === gestion ||
+            url.pathname === '{% url "crear" %}' ||
+            /^\/(editar|eliminar)\/\d+\/$/.test(url.pathname);
+          if (url.origin === window.location.origin && permitida) destino = url.href;
+        }
+        window.location.replace(destino);
       } catch (error) {
         showMessage(
           error.message ||

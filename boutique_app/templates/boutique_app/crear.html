@@ -19,6 +19,7 @@ Boutique{% endblock %} {% block content %}
           id="nombre"
           name="nombre"
           type="text"
+          maxlength="20"
           placeholder="Ej: Polera Algodón Básica"
           required
         />
@@ -109,15 +110,10 @@ Boutique{% endblock %} {% block content %}
 {% endblock %} {% block extra_js %}
 <script>
   (() => {
-    const token = sessionStorage.getItem("token");
     const form = document.getElementById("create-product-form");
     const message = document.getElementById("form-message");
     const submitButton = form.querySelector('button[type="submit"]');
 
-    if (!token || token.trim() === "") {
-      window.location.replace("{% url 'login' %}");
-      return;
-    }
 
     const showError = (text) => {
       message.textContent = text;
@@ -141,28 +137,18 @@ Boutique{% endblock %} {% block content %}
       };
 
       try {
-        const response = await fetch("{% url 'api_prendas' %}", {
+        const response = await boutique.apiFetch("{% url 'api_prendas' %}", {
           method: "POST",
           headers: {
-            Authorization: `Token ${token}`,
             "Content-Type": "application/json",
             Accept: "application/json",
           },
           body: JSON.stringify(datos),
         });
 
-        if (response.status === 401) {
-          sessionStorage.removeItem("token");
-          window.location.replace("{% url 'login' %}");
-          return;
-        }
-
-        const data = await response.json();
-
         if (!response.ok) {
-          const campos = data.campos ? ` (${data.campos.join(", ")})` : "";
           throw new Error(
-            (data.error || "No se pudo crear la prenda.") + campos,
+            await boutique.mensajeError(response, "No se pudo crear la prenda."),
           );
         }
 

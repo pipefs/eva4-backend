@@ -36,12 +36,7 @@ Boutique{% endblock %} {% block content %}
 {% endblock %} {% block extra_js %}
 <script>
   (() => {
-    const token = sessionStorage.getItem("token");
     const body = document.getElementById("inventory-body");
-    if (!token || token.trim() === "") {
-      window.location.replace("{% url 'login' %}");
-      return;
-    }
     const esc = (value) =>
       String(value ?? "").replace(
         /[&<>"']/g,
@@ -54,20 +49,12 @@ Boutique{% endblock %} {% block content %}
             "'": "&#039;",
           })[char],
       );
-    fetch("{% url 'api_prendas' %}", {
-      headers: { Authorization: `Token ${token}`, Accept: "application/json" },
-    })
+    boutique.apiFetch("{% url 'api_prendas' %}")
       .then((response) => {
-        if (response.status === 401) {
-          sessionStorage.removeItem("token");
-          window.location.replace("{% url 'login' %}");
-          return null;
-        }
-        if (!response.ok) throw new Error();
+        if (!response.ok) throw new Error("No se pudo cargar el inventario.");
         return response.json();
       })
       .then((prendas) => {
-        if (!prendas) return;
         if (!prendas.length) {
           body.innerHTML =
             '<tr><td colspan="6" class="empty-row">No hay prendas registradas.</td></tr>';
@@ -85,9 +72,9 @@ Boutique{% endblock %} {% block content %}
           })
           .join("");
       })
-      .catch(() => {
-        body.innerHTML =
-          '<tr><td colspan="6" class="empty-row">No se pudo cargar el inventario.</td></tr>';
+      .catch((error) => {
+        body.innerHTML = '<tr><td colspan="6" class="empty-row"></td></tr>';
+        body.querySelector("td").textContent = error.message;
       });
   })();
 </script>
