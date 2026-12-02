@@ -15,7 +15,7 @@ Boutique{% endblock %} {% block content %}
     <form id="edit-product-form">
       <div class="field">
         <label for="nombre">Nombre de la prenda</label>
-        <input id="nombre" name="nombre" type="text" required />
+        <input id="nombre" name="nombre" type="text" maxlength="20" required />
       </div>
 
       <div class="field">
@@ -81,7 +81,7 @@ Boutique{% endblock %} {% block content %}
 
       <div class="form-actions">
         <a class="button button-light" href="{% url 'gestion' %}">Cancelar</a>
-        <button id="edit-submit" class="button button-dark" type="submit">
+        <button id="edit-submit" class="button button-dark" type="submit" disabled>
           Guardar cambios <span>&rarr;</span>
         </button>
       </div>
@@ -91,7 +91,6 @@ Boutique{% endblock %} {% block content %}
 {% endblock %} {% block extra_js %}
 <script>
   (() => {
-    const token = sessionStorage.getItem("token");
     const productId = window.location.pathname.split("/").filter(Boolean).pop();
     const form = document.getElementById("edit-product-form");
     const message = document.getElementById("edit-message");
@@ -102,29 +101,10 @@ Boutique{% endblock %} {% block content %}
       message.hidden = false;
     };
 
-    const redirectToLogin = () => {
-      sessionStorage.removeItem("token");
-      window.location.replace("{% url 'login' %}");
-    };
-
-    if (!token || token.trim() === "") {
-      redirectToLogin();
-      return;
-    }
-
-    fetch(`/api/prendas/${productId}/`, {
+    boutique.apiFetch(`/api/prendas/${productId}/`, {
       method: "GET",
-      headers: {
-        Authorization: `Token ${token}`,
-        Accept: "application/json",
-      },
     })
       .then((response) => {
-        if (response.status === 401) {
-          redirectToLogin();
-          return null;
-        }
-
         if (response.status === 404) {
           throw new Error("La prenda no existe.");
         }
@@ -136,8 +116,6 @@ Boutique{% endblock %} {% block content %}
         return response.json();
       })
       .then((prenda) => {
-        if (!prenda) return;
-
         document.getElementById("product-id").textContent = prenda.id;
         document.getElementById("nombre").value = prenda.nombre || "";
         document.getElementById("descripcion").value = prenda.descripcion || "";
@@ -146,6 +124,7 @@ Boutique{% endblock %} {% block content %}
         document.getElementById("color").value = prenda.color;
         document.getElementById("precio").value = prenda.precio;
         document.getElementById("stock").value = prenda.stock;
+        submitButton.disabled = false;
       })
       .catch((error) => showError(error.message));
 
@@ -158,25 +137,19 @@ Boutique{% endblock %} {% block content %}
       const datos = Object.fromEntries(formData.entries());
 
       try {
-        const response = await fetch(`/api/prendas/${productId}/`, {
+        const response = await boutique.apiFetch(`/api/prendas/${productId}/`, {
           method: "PUT",
           headers: {
-            Authorization: `Token ${token}`,
             "Content-Type": "application/json",
             Accept: "application/json",
           },
           body: JSON.stringify(datos),
         });
 
-        if (response.status === 401) {
-          redirectToLogin();
-          return;
-        }
-
-        const data = await response.json();
-
         if (!response.ok) {
-          throw new Error(data.error || "No se pudo actualizar la prenda.");
+          throw new Error(
+            await boutique.mensajeError(response, "No se pudo actualizar la prenda."),
+          );
         }
 
         window.location.href = "{% url 'gestion' %}";

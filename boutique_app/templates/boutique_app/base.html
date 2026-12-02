@@ -31,6 +31,105 @@
       </div>
     </footer>
     <script src="{% static 'boutique_app/js/boutique.js' %}"></script>
+    <script>
+      window.boutique = (() => {
+        let access = null;
+        let renovacion = null;
+
+        function irAlLogin() {
+          const url = new URL("{% url 'login' %}", window.location.origin);
+          url.searchParams.set("next", window.location.pathname + window.location.search);
+          window.location.replace(url.href);
+          return new Error("Tu sesión ya no está activa.");
+        }
+
+        function postConCsrf(url) {
+          const cookie = document.cookie.split("; ").find((valor) => valor.startsWith("csrftoken="));
+          if (!cookie) {
+            throw new Error("Falta el código de seguridad. Recarga la página e inténtalo de nuevo.");
+          }
+          return fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": decodeURIComponent(cookie.slice("csrftoken=".length)) },
+          });
+        }
+
+        function renovar() {
+          if (!renovacion) {
+            renovacion = (async () => {
+              const respuesta = await postConCsrf("{% url 'api_token_refresh' %}");
+              if (respuesta.status === 401) throw irAlLogin();
+              if (respuesta.status === 403) {
+                throw new Error("Django rechazó el código de seguridad. Recarga la página.");
+              }
+              if (!respuesta.ok) throw new Error("No se pudo renovar la sesión.");
+              const datos = await respuesta.json();
+              if (!datos.access) throw new Error("El servidor no devolvió un Access Token.");
+              access = datos.access;
+              return access;
+            })().finally(() => {
+              renovacion = null;
+            });
+          }
+          return renovacion;
+        }
+
+        async function apiFetch(url, opciones = {}) {
+          const headers = new Headers(opciones.headers);
+          headers.set("Accept", "application/json");
+          const enviar = (token) => {
+            headers.set("Authorization", `Bearer ${token}`);
+            return fetch(url, { ...opciones, headers });
+          };
+          const token = access || await renovar();
+          let respuesta = await enviar(token);
+          if (respuesta.status === 401) {
+            const nuevoToken = access && access !== token ? access : await renovar();
+            respuesta = await enviar(nuevoToken);
+            if (respuesta.status === 401) throw irAlLogin();
+          }
+          return respuesta;
+        }
+
+        async function mensajeError(respuesta, alternativa) {
+          const datos = await respuesta.json().catch(() => ({}));
+          if (datos.errores) {
+            return Object.entries(datos.errores)
+              .map(([campo, mensajes]) => `${campo}: ${[].concat(mensajes).join(", ")}`)
+              .join(" · ");
+          }
+          const campos = Array.isArray(datos.campos) ? ` (${datos.campos.join(", ")})` : "";
+          return (datos.error || alternativa) + campos;
+        }
+
+        const form = document.querySelector("[data-logout]");
+        if (form) {
+          const boton = form.querySelector("button");
+          const mensaje = document.querySelector("[data-logout-error]");
+          form.addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+            boton.disabled = true;
+            mensaje.hidden = true;
+            try {
+              const respuesta = await postConCsrf(form.action);
+              if (respuesta.status === 403) {
+                throw new Error("Django rechazó el código de seguridad. Recarga la página.");
+              }
+              if (respuesta.status !== 204) throw new Error("No se pudo cerrar la sesión.");
+              access = null;
+              window.location.replace("{% url 'catalogo' %}");
+            } catch (error) {
+              mensaje.textContent = error.message;
+              mensaje.hidden = false;
+              boton.disabled = false;
+            }
+          });
+        }
+
+        return { apiFetch, mensajeError };
+      })();
+    </script>
     {% block extra_js %}{% endblock %}
   </body>
 </html>
