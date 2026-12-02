@@ -118,6 +118,22 @@ ESQUEMA_PRENDA_SALIDA = {
     },
 }
 
+ESQUEMA_PRENDA_GUARDADA = {
+    "type": "object",
+    "required": ["mensaje", "prenda"],
+    "properties": {
+        "mensaje": {"type": "string"},
+        "prenda": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer"},
+                **ESQUEMA_PRENDA_ENTRADA["properties"],
+                "precio": {"type": "number", "example": 12990.00},
+            },
+        },
+    },
+}
+
 ESQUEMA_ERROR = {
     "type": "object",
     "description": "Mensaje de error o errores por campo.",
@@ -444,7 +460,7 @@ class PrendasAPI(APIView):
         summary="Crear prenda",
         request={"application/json": ESQUEMA_PRENDA_ENTRADA},
         responses={
-            201: ESQUEMA_PRENDA_SALIDA,
+            201: ESQUEMA_PRENDA_GUARDADA,
             400: ESQUEMA_ERROR,
             401: ESQUEMA_ERROR,
         },
@@ -511,7 +527,7 @@ class PrendasAPI(APIView):
         summary="Actualizar prenda por ID",
         request={"application/json": ESQUEMA_PRENDA_ENTRADA},
         responses={
-            200: ESQUEMA_PRENDA_SALIDA,
+            200: ESQUEMA_PRENDA_GUARDADA,
             400: ESQUEMA_ERROR,
             401: ESQUEMA_ERROR,
             404: ESQUEMA_ERROR,
