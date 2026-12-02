@@ -21,10 +21,10 @@ urlpatterns = [
     # API GET
     path("api/catalogo/", views.CatalogoAPI.as_view(), name='api_catalogo'),
     path("api/catalogo/<int:id>/", views.CatalogoAPI.as_view(), name='api_catalogo_detalle'),
-    path("api/prendas/", views.PrendasAPI.as_view(), name='api_prendas'),
+    path("api/prendas/", views.PrendasAPI.as_view(http_method_names=["get", "post", "head", "options"]), name='api_prendas'),
 
     # API POST, PUT y DELETE
-    path("api/prendas/<int:id>/", views.PrendasAPI.as_view(), name='api_prendas_detalles'),
+    path("api/prendas/<int:id>/", views.PrendasAPI.as_view(http_method_names=["get", "put", "delete", "head", "options"]), name='api_prendas_detalles'),
 
     # SWAGGER
     path("api/schema/", SpectacularAPIView.as_view(), name="api_schema"),
